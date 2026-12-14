@@ -1,0 +1,22 @@
+@font-face {
+  font-family: "Great Vibes";
+  src: url("/fonts/GreatVibes-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url("/fonts/Manrope-Variable.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --dd-title-font: "Great Vibes", Georgia, serif;
+  --dd-letter-font: "Great Vibes", Georgia, serif;
+  --dd-text-font: Manrope, system-ui, sans-serif;
+  background: #020103;
+}
+* { box-sizing: border-box; }
+html, body, #app, #dear-darling { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+#dear-darling { min-height: 100dvh; }
+.dd-title:empty { display: none; }

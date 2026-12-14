@@ -1,0 +1,134 @@
+--- a/src/dear-darling.mjs
++++ b/src/dear-darling.mjs
+@@ -5,6 +5,8 @@
+ export {pickSeason,createDailyMessageLookup};
+ const copyUrl=new URL('./messages.json',import.meta.url);
+ const artUrl=new URL('../reference/liquid-lacquer-mood.png',import.meta.url);
++// Same small pale arrow and hot spot as the video, not a painted crosshair.
++const desktopCursor='url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="17" height="19" viewBox="0 0 17 19"><path d="M1 1L2.7 15l3.8-3.2 3.2 5.2 2.1-1.4-3.3-5.1 4.5-.4z" fill="#ffedf7" stroke="#382533" stroke-width="1.15" stroke-linejoin="round"/></svg>')+'") 1 1, default';
+ function make(tag,klass,text){
+  const node=document.createElement(tag);node.className=klass;if(text)node.textContent=text;return node;
+ }
+@@ -35,7 +37,8 @@
+  const sc=sheet.getContext('2d'),fc=fx.getContext('2d');
+  let dpr=1,w=0,h=0,base,mask,mc,layer,opened=false,activeId=null,eventLast,moveLast,coverage=new Set(),ink=[],stars=[];
+  let dateKey=null,override=null,record=null,frame=0,last=0,clock=0,starAt=-10,destroyed=false,staticDirty=true;
+- const pointer={x:-1e4,y:-1e4,vx:0,vy:0,energy:0,at:-10,patch:surface(192,192),active:false};
++ let mouseButtonMask=0,mouseOrigin=null,mouseDragging=false;
++ const pointer={x:-1e4,y:-1e4,vx:0,vy:0,energy:0,at:-10,patch:surface(192,192),active:false,mouse:false};
+  const abort=new AbortController(),signal=abort.signal;
+  function dateSetup(force=false){
+   const d=now(),key=localDateKey(d);
+@@ -46,7 +49,7 @@
+  }
+  function clear(){
+   opened=false;reveal.hidden=true;intro.hidden=false;writing.textContent='';credits.replaceChildren();credits.hidden=true;
+-  coverage.clear();ink=[];stars=[];activeId=null;eventLast=null;
++  coverage.clear();ink=[];stars=[];releasePointer();eventLast=null;
+   if(mc)mc.clearRect(0,0,w,h);
+   initLayer();staticDirty=true;
+   scene.dataset.open='false';
+@@ -84,7 +87,7 @@
+  }
+  function openMessage(focus=false){
+   if(opened||!record)return false;
+-  opened=true;scene.dataset.open='true';scene.dataset.messageId=String(record.id);
++  opened=true;releasePointer();scene.dataset.open='true';scene.dataset.messageId=String(record.id);
+   writing.textContent=record.text;
+   credits.replaceChildren();
+   for(const ref of record.sources??[]){
+@@ -123,8 +126,15 @@
+   if(coverage.size>=Math.max(4,Math.ceil(total*.27)))openMessage(false);
+   staticDirty=true;
+  }
++ function releasePointer(){
++  const id=activeId;
++  activeId=null;eventLast=null;mouseButtonMask=0;mouseOrigin=null;mouseDragging=false;
++  if(id!==null)try{if(scene.hasPointerCapture(id))scene.releasePointerCapture(id);}catch{}
++ }
+  function move(e){
+   const b=local(e),at=performance.now()/1000;
++  pointer.mouse=e.pointerType==='mouse';
++  if(pointer.mouse&&!opened){scene.style.cursor=desktopCursor;intro.style.cursor=desktopCursor;}
+   if(moveLast){
+    const inv=1/Math.max(.011,at-moveLast.at);
+    const vx=(b.x-moveLast.x)*inv,vy=(b.y-moveLast.y)*inv,d=Math.hypot(vx,vy);
+@@ -134,28 +144,34 @@
+    }
+   }
+   pointer.x=b.x;pointer.y=b.y;moveLast={...b,at};
+-  if(activeId===e.pointerId){
+-   if(e.pointerType==='mouse'&&!(e.buttons&2)){stop(e);return;}
+-   e.preventDefault();stamp(eventLast??b,b);eventLast=b;
++  if(activeId!==e.pointerId)return; // Hover never modifies the mask.
++  if(pointer.mouse){
++   if(!(e.buttons&mouseButtonMask)){releasePointer();return;}
++   if(!mouseDragging){
++    if(!mouseOrigin||Math.hypot(b.x-mouseOrigin.x,b.y-mouseOrigin.y)<5)return;
++    mouseDragging=true;eventLast=mouseOrigin;
++   }
+   }
++  e.preventDefault();stamp(eventLast??b,b);
++  if(activeId===e.pointerId)eventLast=b;
+  }
+  function start(e){
+   if(opened||!record||activeId!==null||!e.isPrimary)return;
+-  if(e.pointerType==='mouse'&&e.button!==2)return;
++  const isMouse=e.pointerType==='mouse';
++  if(isMouse&&e.button!==0&&e.button!==2)return; // Either left or right, never the wheel.
+   if(e.pointerType==='pen'&&e.button!==0&&e.button!==2)return;
+   e.preventDefault();const p=local(e);activeId=e.pointerId;eventLast=p;
++  if(isMouse){mouseOrigin=p;mouseButtonMask=e.button===2?2:1;}
+   try{scene.setPointerCapture(e.pointerId);}catch{}
+-  stamp(p,p);
+- }
+- function stop(e){
+-  if(activeId!==e.pointerId)return;
+-  activeId=null;eventLast=null;
++  if(!isMouse)stamp(p,p); // Do not change the existing touch/pen path.
+  }
++ function stop(e){if(activeId===e.pointerId)releasePointer();}
+  function listen(n,event,fn,more){n.addEventListener(event,fn,{signal,...more});}
+  listen(scene,'pointerdown',start);
+  listen(scene,'pointermove',move,{passive:false});
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(scene,type,stop);
+  listen(scene,'pointerleave',()=>{moveLast=null;pointer.at=-10;});
++ listen(window,'blur',()=>{releasePointer();moveLast=null;pointer.at=-10;});
+  listen(scene,'contextmenu',e=>{if(!opened)e.preventDefault();});
+  // Keyboard / assistive-technology activation does not require dragging.
+  listen(intro,'click',e=>{if(e.detail===0)openMessage(true);});
+--- a/src/texture.mjs
++++ b/src/texture.mjs
+@@ -71,14 +71,30 @@
+   const x=p.x-r,y=p.y-r;
+   const tug=Math.min(11,mag*.014)*amount;
+   ctx.drawImage(base,-(x+ux*tug)*k,-(y+uy*tug)*k,w*k,h*k);
++  if(p.mouse){
++   // Gloss rides on the actual texture's edges, as in the reference renderer.
++   // Operates only on the small patch, never on the scratch mask.
++   const img=ctx.getImageData(0,0,s,s),data=img.data,gain=amount*.74;
++   for(let yy=1;yy<s-1;yy++)for(let xx=1;xx<s-1;xx++){
++    const dx=(xx-s/2)/(s/2),dy=(yy-s/2)/(s/2),rr=dx*dx+dy*dy;
++    if(rr>.92)continue;
++    const j=(yy*s+xx)*4;
++    if(!data[j+3])continue;
++    // Forward sample: these two neighbours have not yet been changed.
++    const l=data[j],edge=Math.abs(l-data[j+4])+Math.abs(l-data[j+s*4])*.66;
++    const shine=(1-rr)**1.7*gain*(3+Math.sqrt(clamp(edge/18+l/100))*49);
++    data[j]+=shine;data[j+1]+=shine*.57;data[j+2]+=shine*.81;
++   }
++   ctx.putImageData(img,0,0);
++  }
+   ctx.globalCompositeOperation='destination-in';
+   const mg=ctx.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+   mg.addColorStop(0,'#000');mg.addColorStop(.40,'rgba(0,0,0,.72)');mg.addColorStop(1,'rgba(0,0,0,0)');
+   ctx.fillStyle=mg;ctx.fillRect(0,0,s,s);ctx.globalCompositeOperation='source-over';
+   c.drawImage(patch,x,y,2*r,2*r);
+   const light=c.createRadialGradient(p.x,p.y,0,p.x,p.y,r);
+-  light.addColorStop(0,'rgba(227,149,189,'+(amount*.15)+')');
+-  light.addColorStop(.23,'rgba(206,162,200,'+(amount*.105)+')');
++  light.addColorStop(0,'rgba(227,149,189,'+(amount*(p.mouse ? .048 : .15))+')');
++  light.addColorStop(.23,'rgba(206,162,200,'+(amount*(p.mouse ? .035 : .105))+')');
+   light.addColorStop(1,'rgba(187,121,161,0)');
+   c.save();c.globalCompositeOperation='screen';c.fillStyle=light;c.fillRect(x,y,2*r,2*r);c.restore();
+  }

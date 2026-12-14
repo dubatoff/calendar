@@ -1,0 +1,49 @@
+.dd-scene {
+ --dd-pink:#ed9aba;
+ --dd-cream:#ffdded;
+ position:relative; isolation:isolate; display:block; min-height:32rem;
+ width:100%; height:100%; overflow:hidden; background:#020103; color:var(--dd-cream);
+ font-family:var(--dd-text-font,system-ui,sans-serif);
+ touch-action:none;user-select:none;
+}
+.dd-scene [hidden]{display:none!important}
+.dd-scene canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dd-lacquer{z-index:1}
+.dd-fx{z-index:2}
+.dd-scene .dd-title,.dd-scene .dd-intro,.dd-scene .dd-reveal{
+ position:absolute;z-index:3;margin:0;
+}
+.dd-scene .dd-title{
+ top:clamp(15px,3.8vh,44px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+ font:400 italic clamp(35px,5.2vw,66px)/1.07 var(--dd-title-font,'Great Vibes',Georgia,serif);
+ color:var(--dd-pink); text-shadow:0 0 16px #db5f9752;
+}
+.dd-scene .dd-intro{
+ top:48%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:95%;
+ padding:10px 12px;border:0;background:transparent;color:transparent;
+ font:400 italic clamp(30px,5.7vw,68px)/1.08 var(--dd-title-font,'Great Vibes',Georgia,serif);
+ text-shadow:none;cursor:inherit;text-align:center;
+ -webkit-tap-highlight-color:transparent;
+}
+.dd-scene .dd-intro:focus-visible{outline:2px solid #fcbdd4;outline-offset:3px;border-radius:4px}
+.dd-scene .dd-reveal{
+ top:52%;left:50%;transform:translate(-50%,-50%);
+ width:min(84%,730px);max-height:70%;overflow:auto;overscroll-behavior:contain;
+ touch-action:pan-y;
+ text-align:center;
+ padding:clamp(12px,3vw,28px);
+ box-sizing:border-box;
+ z-index:0;
+}
+.dd-scene.dd-has-pointer,.dd-scene.dd-has-pointer .dd-intro{cursor:none}
+.dd-pointer{position:absolute;top:0;left:0;z-index:4;width:17px;height:19px;pointer-events:none;will-change:transform}
+.dd-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
+.dd-scene[data-open=true]{touch-action:pan-y}
+.dd-writing {
+ color:#ffc6dd;font:400 clamp(22px,3.4vw,47px)/1.24 var(--dd-letter-font,var(--dd-title-font,'Great Vibes',Georgia,serif));
+ overflow-wrap:anywhere;white-space:pre-line;text-wrap:pretty;margin:0;
+ text-shadow:0 0 16px #9f275483;
+}
+.dd-credits{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem;margin:14px 0 0;font:400 clamp(10px,1.5vw,14px)/1.4 var(--dd-text-font,system-ui,sans-serif)}
+.dd-credit{color:#e6aec8;text-underline-offset:.25em}
+@media (max-width:460px){.dd-scene .dd-intro{font-size:clamp(28px,10.8vw,50px)}.dd-scene .dd-title{font-size:clamp(29px,8.1vw,39px)}.dd-writing{font-size:clamp(23px,6.65vw,34px)}}
