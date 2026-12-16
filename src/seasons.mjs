@@ -132,13 +132,13 @@ const budgets={
  summer:{rate:0,maxAir:0,cap:0,heap:0,spread:1},
  autumn:{rate:3.0,maxAir:32,cap:42,heap:4.7,spread:4}
 };
-export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false,villageEnabled=true}){
+export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false,villageMode='full'}){
  if(!allowed.includes(season))throw new Error('Unknown season: '+season);
  const rng=seeded(seed),cfg=budgets[season], snow=season==='winter',
        pitch=6, cols=Math.ceil(W/pitch)+1, height=new Float32Array(cols),
        air=[], land=[], droplets=[], bugs=[];
  const unit=clamp(Math.min(W/576,H/864),.70,1.22), bank=H-2;
- const village=snow&&villageEnabled?createWinterVillage():null;
+ const village=snow&&villageMode!=='none'?createWinterVillage({showTree:villageMode==='full'}):null;
  // A continuous foundation exists before the first flake settles.
  const baseSnow=x=>10+6*(Math.abs(x/W-.5)*2)**2+.75*Math.sin(x/W*Math.PI*4);
  let started=0, spawned=0, deposited=0, reactions=0,merges=0;

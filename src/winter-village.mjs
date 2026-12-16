@@ -144,9 +144,10 @@ export function winterVillageLayout(width,height){
  const size=Math.max(0,scale);
  return {x:Math.round((width-W*size)/2),y:Math.round(height-6-H*size),width:W*size,height:H*size};
 }
-export function createWinterVillage(){
+export function createWinterVillage({showTree=true}={}){
  const [base,b]=bitmap(),[sprite,d]=bitmap();
- tree(b);house(b);
+ if(showTree){tree(b);house(b);}
+ else{b.save();b.translate(-30,0);house(b);b.restore();}
  // Quantize the path edges to the same grid as the hand-placed square details.
  const px=b.getImageData(0,0,W,H);
  for(let i=3;i<px.data.length;i+=4)px.data[i]=px.data[i]>=100?255:0;
@@ -157,8 +158,10 @@ export function createWinterVillage(){
    if(area.width<1)return;
    const {first,second,garland}=winterVillageLights(elapsed);
    d.clearRect(0,0,W,H);d.drawImage(base,0,0);
+   if(!showTree){d.save();d.translate(-30,0);}
    for(const o of windows)glowWindow(d,o,o.f===1?first:second);
-   if(garland>0)bulbs.forEach(([x,y,col],i)=>{
+   if(!showTree)d.restore();
+   if(showTree&&garland>0)bulbs.forEach(([x,y,col],i)=>{
     const pulse=reduced?.83:.71+.25*Math.sin(elapsed*(1.55+i%5*.24)+i*2.39);
     const [,,core]=lightColors[col];
     d.globalAlpha=garland*pulse*.37;

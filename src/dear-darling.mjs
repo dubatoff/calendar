@@ -66,10 +66,11 @@ export async function mountDearDarling(root, opts={}){
  }
  function initLayer(){
   if(!w||!h)return;
-  const season=override??pickSeason(now());
+  const currentDate=now(),currentKey=localDateKey(currentDate);
+  const season=override??pickSeason(currentDate);
   layer=createSeasonLayer({
    width:w,height:h,season,seed:opts.seed??71026,reduced:reducedMedia.matches,
-   villageEnabled:localDateKey(now())>='2026-12-17'
+   villageMode:currentKey<'2026-12-17'?'none':currentKey<='2027-01-17'?'full':'house'
   });
   scene.dataset.season=season;
  }
