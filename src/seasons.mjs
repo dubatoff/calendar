@@ -1,4 +1,5 @@
 import {clamp,smooth,mix,seeded,TAU,spark} from './texture.mjs';
+import {createWinterVillage} from './winter-village.mjs';
 const sm=smooth,clip=clamp;
 const camelliaColors=[
  ['#40101f','#77304a','#bd6d89','#e3a9ba'],
@@ -131,12 +132,15 @@ const budgets={
  summer:{rate:0,maxAir:0,cap:0,heap:0,spread:1},
  autumn:{rate:3.0,maxAir:32,cap:42,heap:4.7,spread:4}
 };
-export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false}){
+export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false,villageEnabled=true}){
  if(!allowed.includes(season))throw new Error('Unknown season: '+season);
  const rng=seeded(seed),cfg=budgets[season], snow=season==='winter',
        pitch=6, cols=Math.ceil(W/pitch)+1, height=new Float32Array(cols),
        air=[], land=[], droplets=[], bugs=[];
  const unit=clamp(Math.min(W/576,H/864),.70,1.22), bank=H-2;
+ const village=snow&&villageEnabled?createWinterVillage():null;
+ // A continuous foundation exists before the first flake settles.
+ const baseSnow=x=>10+6*(Math.abs(x/W-.5)*2)**2+.75*Math.sin(x/W*Math.PI*4);
  let started=0, spawned=0, deposited=0, reactions=0,merges=0;
  const gauss=()=>rng()+rng()+rng()-1.5;
  const edge=(x)=>.13+.86*Math.min(1,Math.exp(-((x/W-.13)**2)/.058)+.98*Math.exp(-((x/W-.88)**2)/.046));
@@ -144,7 +148,7 @@ export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, 
   const j=clamp(x/pitch,0,cols-1),k=Math.floor(j), u=j-k;
   if(!snow)return mix(height[k],height[Math.min(cols-1,k+1)],u);
   const a=i=>{let sum=0,ws=0;for(let s=-6;s<=6;s++){const w=7-Math.abs(s);sum+=height[clamp(i+s,0,cols-1)]*w;ws+=w;}return sum/ws;};
-  return mix(a(k),a(Math.min(cols-1,k+1)),u)*edge(x);
+  return Math.max(baseSnow(x),mix(a(k),a(Math.min(cols-1,k+1)),u)*edge(x));
  };
  function spawn(first=false){
   const side=rng()<.5?1:-1;
@@ -243,7 +247,7 @@ export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, 
   c.restore();
  }
  function drawBank(c){
-  if(deposited<1)return;
+  if(!snow&&deposited<1)return;
   const curve=()=>{
    c.beginPath();c.moveTo(0,H-xheight(0));
    for(let x=pitch;x<=W+pitch;x+=pitch){const a=Math.min(W,x),b=x-pitch;const ya=H-xheight(a),yb=H-xheight(b);c.quadraticCurveTo(b,yb,(a+b)/2,(ya+yb)/2);}
@@ -258,14 +262,16 @@ export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, 
    c.restore();curve();c.strokeStyle='#fff';c.lineWidth=.66;c.stroke();
   }
  }
- function draw(c,t,p,plate){
+ function draw(c,t,p,plate,winterElapsed=t){
+  // Draw snow over the lowest pixels of the house and trunk, never underneath a gap.
+  if(snow){village?.draw(c,W,H,winterElapsed,reduced);drawBank(c);}
   if(reduced)return;
   if(season==='summer'){
    for(const b of bugs){const prior=b.fired;fly(c,b,p,t);if(b.fired!==prior)reactions++;}
    return;
   }
   if(season==='autumn')for(const d of droplets)if(d.active)renderDrop(c,plate,d,t,W,H);
-  drawBank(c);
+  if(!snow)drawBank(c);
   for(const f of land){
    if(season==='spring'){c.save();c.translate(0,f.y*.48);c.scale(1,.52);petal(c,f,f.at,W,H);c.restore();}
    else leaf(c,f,t,true);

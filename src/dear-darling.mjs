@@ -37,6 +37,8 @@ export async function mountDearDarling(root, opts={}){
  const credits=make('p','dd-credits');
  reveal.append(writing,credits);scene.append(reveal,sheet,fx,title,intro,cursor,announcement);root.append(scene);
  const sc=sheet.getContext('2d'),fc=fx.getContext('2d');
+ const winterEpoch=performance.now();
+ let lastQuietWinterPhase=-1;
  const coverageImage=document.createElement('canvas');
  coverageImage.width=72;coverageImage.height=40;
  const coverageCtx=coverageImage.getContext('2d',{willReadFrequently:true});
@@ -65,7 +67,10 @@ export async function mountDearDarling(root, opts={}){
  function initLayer(){
   if(!w||!h)return;
   const season=override??pickSeason(now());
-  layer=createSeasonLayer({width:w,height:h,season,seed:opts.seed??71026,reduced:reducedMedia.matches});
+  layer=createSeasonLayer({
+   width:w,height:h,season,seed:opts.seed??71026,reduced:reducedMedia.matches,
+   villageEnabled:localDateKey(now())>='2026-12-17'
+  });
   scene.dataset.season=season;
  }
  function resize(){
@@ -291,7 +296,11 @@ export async function mountDearDarling(root, opts={}){
   pointer.energy*=Math.exp(-dt*9.5);
   pointer.active=!quiet&&clock-pointer.at<.15&&Math.hypot(pointer.vx,pointer.vy)>24;
   if(coverageDirty&&!opening&&!opened)readCoverage();
-  if(quiet&&!staticDirty)return;
+  const winterElapsed=Math.max(0,(ms-winterEpoch)/1000);
+  const isWinter=scene.dataset.season==='winter';
+  const winterPhase=winterElapsed>=7?2:winterElapsed>=3?1:0;
+  const quietWinterChanged=quiet&&isWinter&&winterPhase!==lastQuietWinterPhase;
+  if(quiet&&!staticDirty&&!quietWinterChanged)return;
   if(opening&&finishMask&&!quiet){
    mc.clearRect(0,0,w,h);mc.drawImage(finishMask,0,0,w,h);
    const p=clamp((ms-openingAt-160)/475,0,1);
@@ -301,10 +310,15 @@ export async function mountDearDarling(root, opts={}){
   drawLacquer(sc,base,mask,w,h,pointer,dt,dpr,quiet||opened?0:1,clock,paintIntro);
   fc.clearRect(0,0,w,h);
   if(!quiet){
-   layer?.update(dt,clock,pointer);layer?.draw(fc,clock,pointer,base);
+   layer?.update(dt,clock,pointer);layer?.draw(fc,clock,pointer,base,winterElapsed);
    drawRim(clock);
    stars=stars.filter(s=>clock-s.t<.40);
    for(const s of stars)spark(fc,s.x,s.y,s.s*(1-(clock-s.t)*.7),.76*(1-(clock-s.t)/.40));
+  }
+  if(quiet&&isWinter){
+   // Respect reduced motion: same deadlines, no fade or repeated twinkle.
+   layer?.draw(fc,clock,pointer,base,winterPhase===2?7.5:winterPhase===1?3.5:0);
+   lastQuietWinterPhase=winterPhase;
   }
   staticDirty=false;
  }
