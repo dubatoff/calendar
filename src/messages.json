@@ -107,7 +107,10 @@
     {
       "date": "2026-12-24",
       "id": 35,
-      "text": "Пусть сегодня Новый год начнётся с запаха мандарина. Без большого плана, как стать новой собой к понедельнику.",
+      "text": "«Des yeux qui font baisser les miens.»\n«Глаза, от которых я опускаю взгляд».",
+      "sources": [
+        { "credit": "Édith Piaf — La Vie en rose." }
+      ],
       "tone": "bright",
       "season": "winter"
     },
