@@ -132,9 +132,9 @@ const budgets={
  summer:{rate:0,maxAir:0,cap:0,heap:0,spread:1},
  autumn:{rate:3.0,maxAir:32,cap:42,heap:4.7,spread:4}
 };
-export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false,villageMode='full'}){
+export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, reduced=false,villageMode='full',holidayFast=false}){
  if(!allowed.includes(season))throw new Error('Unknown season: '+season);
- const rng=seeded(seed),cfg=budgets[season], snow=season==='winter',
+ const rng=seeded(seed),cfg=season==='winter'&&holidayFast?{...budgets.winter,rate:13,maxAir:106}:budgets[season], snow=season==='winter',
        pitch=6, cols=Math.ceil(W/pitch)+1, height=new Float32Array(cols),
        air=[], land=[], droplets=[], bugs=[];
  const unit=clamp(Math.min(W/576,H/864),.70,1.22), bank=H-2;
@@ -161,7 +161,7 @@ export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, 
     a:rng()*TAU,p:rng()*TAU,roll:.48+rng()*.66,drift:(rng()-.5)*(snow?15:24),edge:0,last:-10,
     pink:rng()<.15,variant:Math.floor(rng()*17),still:rng(),colors:camelliaColors[Math.floor(rng()*camelliaColors.length)]});
  }
- const initial=season==='winter'?Math.min(126,Math.round(W*H/6600)+28):season==='spring'?19:season==='autumn'?18:0;
+ const initial=season==='winter'?(holidayFast?Math.min(100,Math.round(W*H/8000)+24):Math.min(126,Math.round(W*H/6600)+28)):season==='spring'?19:season==='autumn'?18:0;
  if(!reduced)for(let i=0;i<initial;i++)spawn(true);
  if(season==='summer'){
   const anchors=[[.14,.28],[.29,.21],[.81,.17],[.92,.35],[.86,.75],[.18,.78],[.66,.88]];
@@ -258,7 +258,7 @@ export function createSeasonLayer({width:W,height:H,season='winter',seed=71026, 
    g.addColorStop(0,'#fff');g.addColorStop(.60,'#fbfbfb');g.addColorStop(1,'#e7e8e9');
    curve();c.lineTo(W,H);c.lineTo(0,H);c.closePath();c.fillStyle=g;c.fill();
    c.save();c.clip();
-   for(let i=0;i<350;i++){const x=i*97.732%W,y=H-i*23.173%(cfg.cap*unit),r=.24+i%8*.072;c.fillStyle=i%4?'rgba(255,255,255,.62)':'rgba(185,185,185,.21)';c.beginPath();c.arc(x,y,r,0,TAU);c.fill();}
+   for(let i=0;i<(holidayFast?90:350);i++){const x=i*97.732%W,y=H-i*23.173%(cfg.cap*unit),r=.24+i%8*.072;c.fillStyle=i%4?'rgba(255,255,255,.62)':'rgba(185,185,185,.21)';c.beginPath();c.arc(x,y,r,0,TAU);c.fill();}
    c.restore();curve();c.strokeStyle='#fff';c.lineWidth=.66;c.stroke();
   }
  }

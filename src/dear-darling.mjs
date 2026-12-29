@@ -23,14 +23,17 @@ export async function mountDearDarling(root, opts={}){
  const lookup=createDailyMessageLookup(source.messages);
  const photo=opts.theme==='procedural'?null:await loadImage(opts.textureUrl??artUrl);
  const now=opts.now??(()=>new Date());
+ const festive=()=>Boolean(opts.newYearLayout&&dateKey>='2026-12-30'&&dateKey<='2027-01-01');
+ const jan=()=>opts.newYearLayout&&dateKey==='2027-01-01';
+ const introY=()=>jan()?.59:opts.introCenter??.48, letterY=()=>jan()?.62:opts.letterCenter??.53;
  const reducedMedia=matchMedia('(prefers-reduced-motion: reduce)');
  const scene=make('section','dd-scene');
  const sheet=make('canvas','dd-lacquer'), fx=make('canvas','dd-fx');
  for(const el of [sheet,fx])el.setAttribute('aria-hidden','true');
  const title=make('h1','dd-title',opts.title??'Dear Darling');
- const intro=make('button','dd-intro',opts.intro??'Потри меня, милая');
+ const intro=make('button','dd-intro',opts.intro??'Потри меня, милая');if(opts.introCenter)intro.style.top=(opts.introCenter*100)+'%';
  intro.type='button';intro.setAttribute('aria-label','Открыть послание. Можно также стереть лак мышью или пальцем.');
- const reveal=make('article','dd-reveal');reveal.hidden=true;reveal.inert=true;reveal.tabIndex=-1;
+ const reveal=make('article','dd-reveal');if(opts.letterCenter)reveal.style.top=(opts.letterCenter*100)+'%';reveal.hidden=true;reveal.inert=true;reveal.tabIndex=-1;
  const cursor=make('span','dd-pointer');cursor.hidden=true;cursor.setAttribute('aria-hidden','true');cursor.innerHTML=cursorArt;
  const announcement=make('span','dd-announcement');announcement.setAttribute('aria-live','polite');
  const writing=make('p','dd-writing');
@@ -38,7 +41,7 @@ export async function mountDearDarling(root, opts={}){
  reveal.append(writing,credits);scene.append(reveal,sheet,fx,title,intro,cursor,announcement);root.append(scene);
  const sc=sheet.getContext('2d'),fc=fx.getContext('2d');
  const winterEpoch=performance.now();
- let lastQuietWinterPhase=-1;
+ let lastQuietWinterPhase=-1,wasHover=false;
  const coverageImage=document.createElement('canvas');
  coverageImage.width=72;coverageImage.height=40;
  const coverageCtx=coverageImage.getContext('2d',{willReadFrequently:true});
@@ -52,7 +55,11 @@ export async function mountDearDarling(root, opts={}){
  function dateSetup(force=false){
   const d=now(),key=localDateKey(d);
   if(!force&&key===dateKey)return;
-  dateKey=key;record=lookup(d);
+  const before=festive();dateKey=key;record=lookup(d);
+  intro.style.top=jan()?'59%':opts.introCenter?(opts.introCenter*100)+'%':'';
+  reveal.style.top=jan()?'62%':opts.letterCenter?(opts.letterCenter*100)+'%':'';
+  pointer.holidayFast=festive();
+  if(before!==festive())resize();
   intro.disabled=!record;intro.textContent=record?(opts.intro??'Потри меня, милая'):'На сегодня послания нет';
   clear();loadLetter();measureIntro();
  }
@@ -70,7 +77,7 @@ export async function mountDearDarling(root, opts={}){
   const season=override??pickSeason(currentDate);
   layer=createSeasonLayer({
    width:w,height:h,season,seed:opts.seed??71026,reduced:reducedMedia.matches,
-   villageMode:currentKey<'2026-12-17'?'none':currentKey<='2027-01-17'?'full':'house'
+   holidayFast:festive(),villageMode:currentKey<'2026-12-17'?'none':currentKey<='2027-01-17'?'full':'house'
   });
   scene.dataset.season=season;
  }
@@ -78,7 +85,7 @@ export async function mountDearDarling(root, opts={}){
   const rect=scene.getBoundingClientRect();
   const nw=Math.round(rect.width),nh=Math.round(rect.height);
   if(!nw||!nh)return;
-  const nd=Math.min(2,window.devicePixelRatio||1);
+  const nd=festive()?Math.min(1.25,window.devicePixelRatio||1,Math.sqrt(1250000/(nw*nh))):Math.min(2,window.devicePixelRatio||1);
   if(nw===w&&nh===h&&nd===dpr)return;
   const prior=mask;
   releasePointer();moveLast=null;
@@ -98,8 +105,8 @@ export async function mountDearDarling(root, opts={}){
  // user's strokes; never replace the canvas with a pre-cut hole.
  function waxOpenMask(amount){
   if(!mc||amount<=0)return;
-  const x=w*.5, y=h*.53;
-  const rw=Math.min(w*.492,760),rh=Math.min(h*.45,400);
+  const x=w*.5, y=h*letterY();
+  const rw=Math.min(w*.492,760),rh=Math.min(h*(letterY()>.55?.23:.45),letterY()>.55?220:400);
   const g=mc.createRadialGradient(0,0,.43,0,0,1.05);
   g.addColorStop(0,'#000');g.addColorStop(.74,'#000');g.addColorStop(1,'rgba(0,0,0,0)');
   mc.save();mc.globalAlpha=amount;mc.translate(x,y);mc.scale(rw,rh);
@@ -116,7 +123,7 @@ export async function mountDearDarling(root, opts={}){
   c.globalAlpha=opening?.61:1-.92*clamp((coverage-.25)/.52,0,1);
   c.font=introInk.font;c.textAlign='center';c.textBaseline='middle';
   c.fillStyle='#ed9aba';c.shadowColor='#eb69a978';c.shadowBlur=10*dpr;
-  c.fillText(introInk.text,w*.5,h*.48,w*.91);c.restore();
+  c.fillText(introInk.text,w*.5,h*introY(),w*.91);c.restore();
  }
  function loadLetter(){
   writing.textContent=record?.text??'';
@@ -292,7 +299,8 @@ export async function mountDearDarling(root, opts={}){
   if(destroyed)return;
   frame=requestAnimationFrame(loop);
   if(!w||!h||document.hidden||!base)return;
-  const dt=last?Math.min(.046,(ms-last)/1000):1/60;last=ms;clock+=dt;
+  if(festive()&&last&&ms-last<29)return;
+  const dt=last?Math.min(festive()?.08:.046,(ms-last)/1000):festive()?1/30:1/60;last=ms;clock+=dt;
   const quiet=reducedMedia.matches;
   pointer.energy*=Math.exp(-dt*9.5);
   pointer.active=!quiet&&clock-pointer.at<.15&&Math.hypot(pointer.vx,pointer.vy)>24;
@@ -308,7 +316,9 @@ export async function mountDearDarling(root, opts={}){
    waxOpenMask(p*p*(3-2*p));
   }
   pointer.trail=pointer.trail.filter(s=>clock-s.t<.57);
-  drawLacquer(sc,base,mask,w,h,pointer,dt,dpr,quiet||opened?0:1,clock,paintIntro);
+  const hover=!quiet&&!opened&&(pointer.trail.length>0||pointer.energy>.015);
+  if(!festive()||staticDirty||opening||hover||wasHover)drawLacquer(sc,base,mask,w,h,pointer,dt,dpr,quiet||opened?0:1,clock,paintIntro);
+  wasHover=hover;
   fc.clearRect(0,0,w,h);
   if(!quiet){
    layer?.update(dt,clock,pointer);layer?.draw(fc,clock,pointer,base,winterElapsed);

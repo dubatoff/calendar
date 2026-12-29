@@ -81,7 +81,7 @@ function mouseLacquer(c,base,w,h,p,t){
   if(!i)continue;
   const a=tail[i-1],gap=Math.hypot(q.x-a.x,q.y-a.y);
   if(gap>13*scale&&gap<r0*1.65&&q.t-a.t<.095){
-   const n=Math.min(5,Math.ceil(gap/(15*scale)));
+   const n=p.holidayFast?Math.min(2,Math.ceil(gap/(20*scale))):Math.min(5,Math.ceil(gap/(15*scale)));
    for(let j=1;j<n;j++){
     const u=j/n;
     add(mix(a.x,q.x,u),mix(a.y,q.y,u),mix(a.t,q.t,u),mix(a.e,q.e,u));
@@ -93,7 +93,7 @@ function mouseLacquer(c,base,w,h,p,t){
  right=Math.min(w,Math.ceil(right+20));bottom=Math.min(h,Math.ceil(bottom+20));
  const bw=right-l,bh=bottom-top;
  if(bw<2||bh<2)return;
- const k=Math.min(1,Math.sqrt(100000/(bw*bh)));
+ const k=Math.min(1,Math.sqrt((p.holidayFast?18000:100000)/(bw*bh)));
  const pw=Math.max(2,Math.round(bw*k)),ph=Math.max(2,Math.round(bh*k)),sx=pw/bw,sy=ph/bh;
  let state=p.hoverSurface;
  // Reuse storage between frames; avoid resizing a canvas for every pointer move.
