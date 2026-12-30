@@ -33,7 +33,7 @@
 .paper-edge.top{top:-9px}.paper-edge.bottom{bottom:-9px}
 .paper-date{font:11px Manrope,sans-serif;letter-spacing:.23em;text-transform:uppercase;color:#9d6c56;position:relative;margin:0 auto 20px}
 .ink{position:relative;display:block;margin:0 auto;font:400 clamp(28px,4.2vw,43px)/1.28 "Great Vibes",Georgia,serif;color:#682740;min-height:1em}
-.ink-line{position:relative;display:block;width:max-content;max-width:100%;margin-inline:auto;white-space:nowrap;clip-path:inset(0 100% 0 0);will-change:clip-path;transition:none}
+.ink-line{position:relative;display:block;width:max-content;max-width:100%;margin-inline:auto;white-space:nowrap;clip-path:inset(0 100% 0 0);transition:none}
 .ink-line.finished{clip-path:none}
 .pen-mark{position:absolute;width:3px;height:3px;background:#a6415b;box-shadow:0 0 8px #ab456b;border-radius:50%;opacity:0;pointer-events:none}
 #skip-ink,#close-scroll{position:relative;border:0;background:transparent;color:#8f685a;font:12px Manrope,sans-serif;cursor:pointer;padding:9px 13px;margin:14px 0 0;border-bottom:1px solid #9b736e40}
@@ -99,7 +99,7 @@
 .mode-envelope #newyear.open .envelope-flap{transform:rotateX(177deg)}
 .mode-envelope #newyear.open .wax-heart{opacity:0;transform:translate(1px,9px) scale(.86)}
 .mode-envelope #newyear.open .envelope-inner{opacity:1;transform:translateY(-46px)}
-.mode-envelope #letter{transform:translate(-50%,-10%) scale(.45,.18);transform-origin:center bottom;transition:opacity .35s .38s,transform 1.20s .38s cubic-bezier(.16,.76,.19,1);filter:drop-shadow(0 10px 22px #0008)}
+.mode-envelope #letter{transform:translate(-50%,-10%) scale(.45,.18);transform-origin:center bottom;transition:opacity .35s .38s,transform 1.20s .38s cubic-bezier(.16,.76,.19,1);filter:none;box-shadow:0 10px 44px #0008}
 .mode-envelope #newyear.open #letter{transform:translate(-50%,-50%) scale(1);opacity:1}
 .mode-envelope .paper{background:linear-gradient(116deg,#f7edda,#fff8eb 48%,#ede2cd);clip-path:none;border-radius:1px;box-shadow:inset 0 0 2px #c8b7a1;border:1px solid #e8dcc5;min-height:188px}
 .mode-envelope .paper-date{color:#946d65}

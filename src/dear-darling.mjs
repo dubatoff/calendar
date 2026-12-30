@@ -19,9 +19,10 @@ function loadImage(url){
  */
 export async function mountDearDarling(root, opts={}){
  if(!(root instanceof HTMLElement)||root.childElementCount)throw Error('Use an empty Dear Darling scene container.');
- const source=opts.calendar??await fetch(copyUrl).then(r=>{if(!r.ok)throw Error('Calendar unavailable: '+r.status);return r.json();});
+ const fontReady=document.fonts?.load('italic 400 40px "Great Vibes"',opts.intro??"Потри меня, милая").catch(()=>null);
+ const [source,photo]=await Promise.all([opts.calendar??fetch(copyUrl).then(r=>{if(!r.ok)throw Error('Calendar unavailable: '+r.status);return r.json();}),
+  opts.theme==="procedural"?null:loadImage(opts.textureUrl??artUrl)]);
  const lookup=createDailyMessageLookup(source.messages);
- const photo=opts.theme==='procedural'?null:await loadImage(opts.textureUrl??artUrl);
  const now=opts.now??(()=>new Date());
  const festive=()=>Boolean(opts.newYearLayout&&dateKey>='2026-12-30'&&dateKey<='2027-01-01');
  const jan=()=>opts.newYearLayout&&dateKey==='2027-01-01';
@@ -46,7 +47,7 @@ export async function mountDearDarling(root, opts={}){
  coverageImage.width=72;coverageImage.height=40;
  const coverageCtx=coverageImage.getContext('2d',{willReadFrequently:true});
  const [rimCanvas,rc]=surface(176,176);
- let readable=false,introInk=null;
+ let readable=false,introInk=null,introReady=!fontReady;
  let dpr=1,w=0,h=0,base,mask,mc,layer,opened=false,opening=false,activeId=null,eventLast,moveLast,coverage=0,coverageDirty=false,rim=null,stars=[];
  let dateKey=null,override=null,record=null,frame=0,last=0,clock=0,starAt=-10,destroyed=false,staticDirty=true;
  let mouseButtonMask=0,mouseOrigin=null,mouseDragging=false,revealTimer=0,openingAt=0,finishMask=null;
@@ -118,7 +119,7 @@ export async function mountDearDarling(root, opts={}){
   staticDirty=true;
  }
  function paintIntro(c){
-  if(opened||!introInk?.text)return;
+  if(!introReady||opened||!introInk?.text)return;
   c.save();
   c.globalAlpha=opening?.61:1-.92*clamp((coverage-.25)/.52,0,1);
   c.font=introInk.font;c.textAlign='center';c.textBaseline='middle';
@@ -260,7 +261,7 @@ export async function mountDearDarling(root, opts={}){
  function listen(n,event,fn,more){n.addEventListener(event,fn,{signal,...more});}
  listen(scene,'pointerdown',start);
  listen(scene,'pointerenter',move);
- if(document.fonts)document.fonts.ready.then(()=>{if(!destroyed)measureIntro();});
+ fontReady?.then(()=>{introReady=true;if(!destroyed)measureIntro();});
  listen(scene,'pointermove',move,{passive:false});
  for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(scene,type,stop);
  listen(scene,'pointerleave',()=>{moveLast=null;pointer.at=-10;hideCursor();});

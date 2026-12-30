@@ -24,14 +24,14 @@ function showSoon(){
  const svg=$('soon').querySelector('svg');
  if(reduced.matches)return;
  svg.style.visibility='hidden';
- document.fonts.load('150px "Great Vibes"','soon...').then(()=>{
+ document.fonts.load('150px "Great Vibes"','soon...').then(async()=>{
   if(!svg.isConnected)return;
   // Rasterize the actual font once. Each pixel is deposited at most once.
   const sheet=document.createElement('canvas');
   sheet.width=640;sheet.height=180;
   sheet.style.cssText='position:absolute;inset:0;width:100%;height:auto';
   sheet.setAttribute('aria-hidden','true');
-  const out=sheet.getContext('2d');
+  const out=sheet.getContext('2d',{willReadFrequently:true});
   out.font='300px "Great Vibes"';out.fillStyle='#f4a8c5';
   out.fillText('soon...',36,164);
 
@@ -44,7 +44,8 @@ function showSoon(){
    const x=36+out.measureText(word.slice(0,i+1)).width-out.measureText(ch).width;
    paths.push(...trace(strokes[ch],x,164,.3,times[i],times[i+1]));
   }
-  const paint=penFrames(out,paths);
+  const paint=await penFrames(out,paths);
+  if(!svg.isConnected)return;
   svg.parentNode.append(sheet);
   const start=performance.now();
   function write(ms){
@@ -68,9 +69,13 @@ function loop(ms){frame=requestAnimationFrame(loop);if(!active||document.hidden|
 for(const r of rockets){r.t+=dt/r.d;let t=Math.min(1,r.t);r.oldX=r.x;r.oldY=r.y;r.x=r.sx+(r.tx-r.sx)*t;r.y=r.sy+(r.ty-r.sy)*(1-(1-t)*(1-t));ctx.strokeStyle=r.color;ctx.globalAlpha=.72;ctx.beginPath();ctx.moveTo(r.oldX,r.oldY+6);ctx.lineTo(r.x,r.y);ctx.lineWidth=1.2;ctx.stroke();ctx.fillStyle='#fff4d9';ctx.fillRect(r.x-1,r.y-1,2,2);if(r.t>=1)burst(r.tx,r.ty,r.color)}
 rockets=rockets.filter(x=>x.t<1);
 for(const p of particles){p.age+=dt;p.trail.unshift([p.x,p.y]);p.trail.length=Math.min(8,p.trail.length);p.vx*=Math.exp(-dt*1.28);p.vy=p.vy*Math.exp(-dt*1.28)+dt*36;p.x+=p.vx*dt;p.y+=p.vy*dt;const alpha=Math.max(0,1-p.age/p.life);ctx.globalAlpha=alpha*.86;ctx.strokeStyle=p.color;ctx.lineWidth=1.15;ctx.beginPath();ctx.moveTo(p.x,p.y);for(const q of p.trail)ctx.lineTo(q[0],q[1]);ctx.stroke();ctx.globalAlpha=alpha;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size*1.25,0,6.283);ctx.fill();if(Math.sin(p.age*25)>0&&alpha<.58){ctx.globalAlpha=alpha*.9;ctx.fillStyle='#ffffff';ctx.fillRect(p.x-.5,p.y-.5,1,1)}}particles=particles.filter(p=>p.age<p.life&&p.y<a.y+3);ctx.restore()}
+let letterPen,loadingPen;
+function loadPen(){
+ return loadingPen??=import('./letter-pen.mjs').then(module=>{letterPen=module}).catch(()=>{loadingPen=null});
+}
 let inkFrame=0,inkTimeout=0,opened=false,inkDone=false,lineNodes=[],unfoldHandler=null;
-function clearInk(){cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}$('ink').replaceChildren();$('letter-credit').hidden=true;lineNodes=[];inkDone=false}
-function layoutInk(){
+function clearInk(){letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}$('ink').replaceChildren();$('letter-credit').hidden=true;lineNodes=[];inkDone=false}
+function layoutInk(){letterPen?.stop();
  const ink=$('ink'),measure=document.createElement('canvas').getContext('2d'),css=getComputedStyle(ink);
  measure.font=css.fontSize+' "Great Vibes"';const max=ink.clientWidth-12;
  const lines=[];
@@ -88,10 +93,16 @@ function layoutInk(){
  lineNodes=lines.map(({text,group})=>{const e=document.createElement('span');e.className='ink-line'+(!text?' ink-gap':'');e.dataset.group=group;e.textContent=text;ink.append(e);return e});
  $('skip-ink').hidden=true
 }
-function finishInk(){cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(!lineNodes.length)layoutInk();for(const n of lineNodes){n.classList.add('finished');n.style.clipPath='none'}inkDone=true;$('skip-ink').hidden=true;const c=$('letter-credit');c.textContent=(janRecord.sources??[]).map(x=>x.credit).join(' · ');c.hidden=!c.textContent}
-function animateInk(){if(!opened)return;if(!lineNodes.length)layoutInk();if(reduced.matches){finishInk();return}$('skip-ink').hidden=false;let start=performance.now(),durations=lineNodes.map(n=>n.textContent?Math.max(1500,n.textContent.length*145):650),total=durations.reduce((a,b)=>a+b+420,0),lastPaint=0;function tick(ms){if(!opened)return;if(ms-lastPaint<29){inkFrame=requestAnimationFrame(tick);return}lastPaint=ms;let time=ms-start,offset=0;for(let i=0;i<lineNodes.length;i++){let n=lineNodes[i],p=Math.max(0,Math.min(1,(time-offset)/durations[i]));if(p>0&&p<1){const paper=$('ink-scroll'),nr=n.getBoundingClientRect(),pr=paper.getBoundingClientRect();if(nr.bottom>pr.bottom-22)paper.scrollTop+=nr.bottom-pr.bottom+35;}if(p>=1){if(!n.classList.contains('finished')){n.classList.add('finished');n.style.clipPath='none'}}else if(p>0){n.style.clipPath='inset(-10px '+(100-p*100)+'% -12px -8px)'}offset+=durations[i]+420}if(time<total)inkFrame=requestAnimationFrame(tick);else finishInk()}inkFrame=requestAnimationFrame(tick)}
+function finishInk(){letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(!lineNodes.length)layoutInk();for(const n of lineNodes){n.classList.add('finished');n.style.clipPath='none'}inkDone=true;$('skip-ink').hidden=true;const c=$('letter-credit');c.textContent=(janRecord.sources??[]).map(x=>x.credit).join(' · ');c.hidden=!c.textContent}
+function animateInk(){if(!opened)return;if(!lineNodes.length)layoutInk();if(reduced.matches){finishInk();return}$('skip-ink').hidden=false;let start=performance.now(),durations=lineNodes.map(n=>n.textContent?Math.max(1500,n.textContent.length*210):650),total=durations.reduce((a,b)=>a+b+420,0),lastPaint=0;function tick(ms){if(!opened)return;if(ms-lastPaint<29){inkFrame=requestAnimationFrame(tick);return}lastPaint=ms;let time=ms-start,offset=0;for(let i=0;i<lineNodes.length;i++){let n=lineNodes[i],p=Math.max(0,Math.min(1,(time-offset)/durations[i]));if(p>0&&p<1){const paper=$('ink-scroll'),nr=n.getBoundingClientRect(),pr=paper.getBoundingClientRect();if(nr.bottom>pr.bottom-22)paper.scrollTop+=nr.bottom-pr.bottom+35;}if(p>=1){if(!n.classList.contains('finished')){letterPen?.stop(n);n.classList.add('finished');n.style.clipPath='none'}}else if(p>0){if(n.textContent)letterPen.draw(n,p)}offset+=durations[i]+420}if(time<total)inkFrame=requestAnimationFrame(tick);else finishInk()}inkFrame=requestAnimationFrame(tick)}
 function openScroll(){if(opened||day!=='2027-01-01')return;opened=true;layoutInk();$('newyear').classList.add('open');$('letter').inert=false;$('scroll-trigger').disabled=true;$('close-scroll').focus({preventScroll:true});if(reduced.matches){finishInk();return}
-let queued=false;const queue=()=>{if(queued||!opened)return;queued=true;clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}inkTimeout=setTimeout(animateInk,1800)};
+let queued=false;const queue=()=>{if(queued||!opened)return;queued=true;clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}loadPen().then(()=>{if(opened&&!inkDone)letterPen?.prime(lineNodes[0])});
+inkTimeout=setTimeout(async()=>{
+ const currentLines=lineNodes;
+ await loadPen();
+ if(!opened||currentLines!==lineNodes||inkDone)return;
+ if(letterPen)animateInk();else finishInk();
+},1800)};
 unfoldHandler=e=>{if(e.target===$('letter')&&e.propertyName==='transform')queue()};$('letter').addEventListener('transitionend',unfoldHandler);inkTimeout=setTimeout(queue,1900)}
 function closeScroll(){opened=false;$('newyear').classList.remove('open');$('letter').inert=true;$('scroll-trigger').disabled=false;clearInk();$('skip-ink').hidden=true}
 $('scroll-trigger').onclick=openScroll;$('close-scroll').onclick=()=>{closeScroll();$('scroll-trigger').focus()};$('skip-ink').onclick=()=>{finishInk();$('ink-scroll').scrollTop=0};
@@ -103,6 +114,7 @@ function refresh() {
  day=key;onDateChange();closeScroll();
  const current=newYearMode(now()),jan=current==='letter';
  active=current!==null;
+ if(jan&&!reduced.matches)loadPen();
  document.body.classList.toggle('jan-combined',jan);
  holiday.hidden=!active;$('newyear').hidden=!jan;$('soon').hidden=current!=='soon';canvas.hidden=!active;
  cancelAnimationFrame(frame);frame=0;particles=[];rockets=[];clock=0;next=.9;last=0;
