@@ -8,10 +8,19 @@
 #fireworks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #soon{position:absolute;left:50%;top:20%;transform:translate(-50%,-50%);width:clamp(144px,18vw,225px);height:auto;overflow:visible;filter:drop-shadow(0 0 12px #f47fa767);opacity:.98}
 #soon text{font-family:"Great Vibes",Georgia,serif;font-size:150px;fill:#f4a8c5}
-#soon .pen{fill:none;stroke:#fff;stroke-width:18;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:drawPen .95s cubic-bezier(.3,.03,.38,1) var(--delay,0s) forwards}
-#soon .dot{fill:white;opacity:0;animation:inkDot .24s ease-out var(--delay) forwards}
-#soon .mask-end{opacity:0;animation:inkDot .18s ease-out 3.65s forwards}
-@keyframes drawPen{to{stroke-dashoffset:0}}@keyframes inkDot{to{opacity:1}}
+#soon .soon-ink{animation:soonReveal 3.83s linear both}
+/* Original letter and dot timings, with a single advancing edge. */
+@keyframes soonReveal{
+ 0%{clip-path:inset(0 100% 0 0)}
+ 20.37%{clip-path:inset(0 80.31% 0 0)}
+ 40.47%{clip-path:inset(0 65% 0 0)}
+ 59.01%{clip-path:inset(0 52.81% 0 0)}
+ 78.33%{clip-path:inset(0 33.13% 0 0)}
+ 84.07%{clip-path:inset(0 23.44% 0 0)}
+ 89.82%{clip-path:inset(0 13.75% 0 0)}
+ 96.08%{clip-path:inset(0 4% 0 0)}
+ 100%{clip-path:inset(0)}
+}
 #newyear[hidden],#soon[hidden],#fireworks[hidden]{display:none}
 #newyear{position:absolute;inset:0;pointer-events:auto;background:radial-gradient(ellipse at 50% 43%,#11071226,transparent 58%);display:flex;justify-content:center;align-items:center}
 #scroll-trigger{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);background:transparent;border:0;padding:24px 12px 12px;cursor:pointer;color:#f0bbcc;width:min(400px,90%);display:flex;flex-direction:column;align-items:center;gap:21px}
@@ -46,7 +55,7 @@
 #skip-ink[hidden]{display:none}
 @media(max-width:600px){#preview-controls{right:8px;top:auto;bottom:10px;left:8px;justify-content:center;max-width:none;gap:4px}#preview-controls .tag{display:none}#preview-controls button{padding:7px 10px;font-size:11px}#soon{top:19%;width:180px}#scroll-trigger{top:43%}.scroll-closed{transform:rotate(-5deg) scale(.83);margin-bottom:-10px}#letter{top:43%;width:89vw}.paper{min-height:270px;padding:28px 20px 24px}.paper-date{margin-bottom:13px}.ink{font-size:clamp(25px,7vw,35px)}#letter-note{font-size:9px}#skip-ink{margin-top:8px}}
 @media(max-height:520px){#letter{top:43%;max-height:70dvh}.paper{min-height:0;max-height:65dvh;padding-top:22px;padding-bottom:22px}#soon{top:19%}.paper-date{margin-bottom:9px}}
-@media(prefers-reduced-motion:reduce){#soon .pen{animation:none;stroke-dashoffset:0}#soon .dot,#soon .mask-end{animation:none;opacity:1}#scroll-trigger,.scroll-closed{animation:none}#letter,.scroll-closed{transition:none}}
+@media(prefers-reduced-motion:reduce){#soon .soon-ink{animation:none}#scroll-trigger,.scroll-closed{animation:none}#letter,.scroll-closed{transition:none}}
 /* Refinement: actual paper texture, handmade uneven edges and simple wax closure. */
 #soon{width:clamp(92px,11vw,139px);top:19%;opacity:.9;filter:drop-shadow(0 0 7px #f47fa747)}
 #scroll-trigger{gap:17px}
