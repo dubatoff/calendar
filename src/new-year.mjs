@@ -10,7 +10,7 @@ import {newYearMode} from './new-year-dates.mjs';
 export function mountNewYear({now=()=>new Date(),onDateChange=()=>{}}={}) {
  const abort=new AbortController(), {signal}=abort;
  const wrapper=document.createElement('div');
- wrapper.innerHTML='<div id="holiday" hidden><canvas id="fireworks" aria-hidden="true"></canvas><div id="soon"></div><section id="newyear" hidden aria-label="Новогоднее послание"><button type="button" id="scroll-trigger" aria-label="Открыть тайное письмо"><span class="envelope-closed"><span class="envelope-back"></span><span class="envelope-inner"></span><span class="envelope-front"></span><span class="envelope-flap"></span><span class="wax-heart"><svg viewBox="0 0 64 58" aria-hidden="true"><defs><linearGradient id="waxTone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9b4053"/><stop offset=".45" stop-color="#64182e"/><stop offset="1" stop-color="#3b0d1b"/></linearGradient></defs><path d="M32 55C27 51 3 35 3 18 2 3 20-2 31 12 41-2 61 2 61 18c0 16-23 34-29 37Z" fill="url(#waxTone)" stroke="#ae5967" stroke-width=".8"/><path d="M32 47C27 43 12 31 12 20c0-9 12-13 20-3 8-10 20-6 20 3 0 11-15 23-20 27Z" fill="#64192f" stroke="#a34256" stroke-width="1.25"/><path d="M10 15C13 8 21 5 27 12" fill="none" stroke="#e6919b" stroke-opacity=".46" stroke-linecap="round" stroke-width="1.5"/></svg></span></span></button><div id="letter" inert><div class="paper"><button id="close-scroll" aria-label="Закрыть письмо">×</button><div class="paper-date">1 января 2027 год</div><div class="ink-scroll" id="ink-scroll"><div class="ink" id="ink"></div></div><button id="skip-ink" hidden>Показать весь текст</button><div id="letter-credit" hidden></div></div></div></section></div>';
+ wrapper.innerHTML='<div id="holiday" hidden><canvas id="fireworks" aria-hidden="true"></canvas><div id="soon"></div><section id="newyear" hidden aria-label="Новогоднее послание"><button type="button" id="scroll-trigger" aria-label="Открыть тайное письмо"><span class="envelope-closed"><span class="envelope-back"></span><span class="envelope-inner"></span><span class="envelope-front"></span><span class="envelope-flap"></span><span class="wax-heart"><svg viewBox="0 0 64 58" aria-hidden="true"><defs><linearGradient id="waxTone" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9b4053"/><stop offset=".45" stop-color="#64182e"/><stop offset="1" stop-color="#3b0d1b"/></linearGradient></defs><path d="M32 55C27 51 3 35 3 18 2 3 20-2 31 12 41-2 61 2 61 18c0 16-23 34-29 37Z" fill="url(#waxTone)" stroke="#ae5967" stroke-width=".8"/><path d="M32 47C27 43 12 31 12 20c0-9 12-13 20-3 8-10 20-6 20 3 0 11-15 23-20 27Z" fill="#64192f" stroke="#a34256" stroke-width="1.25"/><path d="M10 15C13 8 21 5 27 12" fill="none" stroke="#e6919b" stroke-opacity=".46" stroke-linecap="round" stroke-width="1.5"/></svg></span></span></button><div id="letter" inert><div class="paper"><button id="close-scroll" aria-label="Закрыть письмо">×</button><div class="paper-date">1 января 2027 год</div><div class="ink-scroll" id="ink-scroll"><div class="ink" id="ink"></div></div>'+(import.meta.env.DEV?'<button id="skip-ink" hidden>Показать весь текст</button>':'')+'<div id="letter-credit" hidden></div></div></div></section></div>';
  const holiday=wrapper.firstElementChild;
  document.body.append(holiday);
  const $=id=>holiday.querySelector('#'+id);
@@ -73,8 +73,8 @@ let letterPen,loadingPen;
 function loadPen(){
  return loadingPen??=import('./letter-pen.mjs').then(module=>{letterPen=module}).catch(()=>{loadingPen=null});
 }
-let inkFrame=0,inkTimeout=0,opened=false,inkDone=false,lineNodes=[],unfoldHandler=null;
-function clearInk(){letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}$('ink').replaceChildren();$('letter-credit').hidden=true;lineNodes=[];inkDone=false}
+let writingInk=false,inkFrame=0,inkTimeout=0,opened=false,inkDone=false,lineNodes=[],unfoldHandler=null;
+function clearInk(){writingInk=false;letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}$('ink').replaceChildren();$('letter-credit').hidden=true;lineNodes=[];inkDone=false}
 function layoutInk(){letterPen?.stop();
  const ink=$('ink'),measure=document.createElement('canvas').getContext('2d'),css=getComputedStyle(ink);
  measure.font=css.fontSize+' "Great Vibes"';const max=ink.clientWidth-12;
@@ -91,10 +91,10 @@ function layoutInk(){letterPen?.stop();
  }
  ink.replaceChildren();$('ink-scroll').scrollTop=0;
  lineNodes=lines.map(({text,group})=>{const e=document.createElement('span');e.className='ink-line'+(!text?' ink-gap':'');e.dataset.group=group;e.textContent=text;ink.append(e);return e});
- $('skip-ink').hidden=true
+ if(import.meta.env.DEV)$('skip-ink').hidden=true
 }
-function finishInk(){letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(!lineNodes.length)layoutInk();for(const n of lineNodes){n.classList.add('finished');n.style.clipPath='none'}inkDone=true;$('skip-ink').hidden=true;const c=$('letter-credit');c.textContent=(janRecord.sources??[]).map(x=>x.credit).join(' · ');c.hidden=!c.textContent}
-function animateInk(){if(!opened)return;if(!lineNodes.length)layoutInk();if(reduced.matches){finishInk();return}$('skip-ink').hidden=false;let start=performance.now(),durations=lineNodes.map(n=>n.textContent?Math.max(1500,n.textContent.length*210):650),total=durations.reduce((a,b)=>a+b+420,0),lastPaint=0;function tick(ms){if(!opened)return;if(ms-lastPaint<29){inkFrame=requestAnimationFrame(tick);return}lastPaint=ms;let time=ms-start,offset=0;for(let i=0;i<lineNodes.length;i++){let n=lineNodes[i],p=Math.max(0,Math.min(1,(time-offset)/durations[i]));if(p>0&&p<1){const paper=$('ink-scroll'),nr=n.getBoundingClientRect(),pr=paper.getBoundingClientRect();if(nr.bottom>pr.bottom-22)paper.scrollTop+=nr.bottom-pr.bottom+35;}if(p>=1){if(!n.classList.contains('finished')){letterPen?.stop(n);n.classList.add('finished');n.style.clipPath='none'}}else if(p>0){if(n.textContent)letterPen.draw(n,p)}offset+=durations[i]+420}if(time<total)inkFrame=requestAnimationFrame(tick);else finishInk()}inkFrame=requestAnimationFrame(tick)}
+function finishInk(){writingInk=false;letterPen?.stop();cancelAnimationFrame(inkFrame);clearTimeout(inkTimeout);if(!lineNodes.length)layoutInk();for(const n of lineNodes){n.classList.add('finished');n.style.clipPath='none'}inkDone=true;if(import.meta.env.DEV)$('skip-ink').hidden=true;const c=$('letter-credit');c.textContent=(janRecord.sources??[]).map(x=>x.credit).join(' · ');c.hidden=!c.textContent}
+function animateInk(){if(!opened)return;if(!lineNodes.length)layoutInk();if(reduced.matches){finishInk();return}writingInk=true;if(import.meta.env.DEV)$('skip-ink').hidden=false;let start=performance.now(),durations=lineNodes.map(n=>n.textContent?Math.max(1500,n.textContent.length*210):650),total=durations.reduce((a,b)=>a+b+420,0),lastPaint=0;function tick(ms){if(!opened)return;if(ms-lastPaint<29){inkFrame=requestAnimationFrame(tick);return}lastPaint=ms;let time=ms-start,offset=0;for(let i=0;i<lineNodes.length;i++){let n=lineNodes[i],p=Math.max(0,Math.min(1,(time-offset)/durations[i]));if(p>0&&p<1){const paper=$('ink-scroll'),nr=n.getBoundingClientRect(),pr=paper.getBoundingClientRect();if(nr.bottom>pr.bottom-22)paper.scrollTop+=nr.bottom-pr.bottom+35;}if(p>=1){if(!n.classList.contains('finished')){letterPen?.stop(n);n.classList.add('finished');n.style.clipPath='none'}}else if(p>0){if(n.textContent)letterPen.draw(n,p)}offset+=durations[i]+420}if(time<total)inkFrame=requestAnimationFrame(tick);else finishInk()}inkFrame=requestAnimationFrame(tick)}
 function openScroll(){if(opened||day!=='2027-01-01')return;opened=true;layoutInk();$('newyear').classList.add('open');$('letter').inert=false;$('scroll-trigger').disabled=true;$('close-scroll').focus({preventScroll:true});if(reduced.matches){finishInk();return}
 let queued=false;const queue=()=>{if(queued||!opened)return;queued=true;clearTimeout(inkTimeout);if(unfoldHandler){$('letter').removeEventListener('transitionend',unfoldHandler);unfoldHandler=null}loadPen().then(()=>{if(opened&&!inkDone)letterPen?.prime(lineNodes[0])});
 inkTimeout=setTimeout(async()=>{
@@ -104,8 +104,8 @@ inkTimeout=setTimeout(async()=>{
  if(letterPen)animateInk();else finishInk();
 },1800)};
 unfoldHandler=e=>{if(e.target===$('letter')&&e.propertyName==='transform')queue()};$('letter').addEventListener('transitionend',unfoldHandler);inkTimeout=setTimeout(queue,1900)}
-function closeScroll(){opened=false;$('newyear').classList.remove('open');$('letter').inert=true;$('scroll-trigger').disabled=false;clearInk();$('skip-ink').hidden=true}
-$('scroll-trigger').onclick=openScroll;$('close-scroll').onclick=()=>{closeScroll();$('scroll-trigger').focus()};$('skip-ink').onclick=()=>{finishInk();$('ink-scroll').scrollTop=0};
+function closeScroll(){opened=false;$('newyear').classList.remove('open');$('letter').inert=true;$('scroll-trigger').disabled=false;clearInk();if(import.meta.env.DEV)$('skip-ink').hidden=true}
+$('scroll-trigger').onclick=openScroll;$('close-scroll').onclick=()=>{closeScroll();$('scroll-trigger').focus()};if(import.meta.env.DEV)$('skip-ink').onclick=()=>{finishInk();$('ink-scroll').scrollTop=0};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){closeScroll();$('scroll-trigger').focus()}},{signal});
 
 function refresh() {
@@ -125,7 +125,7 @@ function refresh() {
 function onResize(){
  if(!active)return;
  resize();
- if(opened&&lineNodes.length){if(inkDone){layoutInk();finishInk()}else if(!$('skip-ink').hidden){layoutInk();finishInk()}}
+ if(opened&&lineNodes.length){if(inkDone){layoutInk();finishInk()}else if(writingInk){layoutInk();finishInk()}}
 }
 window.addEventListener('resize',onResize,{signal});
 window.addEventListener('focus',refresh,{signal});
