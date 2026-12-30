@@ -24,11 +24,30 @@ function showSoon(){
  svg.style.visibility='hidden';
  document.fonts.load('150px "Great Vibes"','soon...').then(()=>{
   if(!svg.isConnected)return;
-  // Accumulate ink in viewBox coordinates. The original glyphs supply all edges.
-  const mask=document.createElement('canvas');
-  mask.width=640;mask.height=180;
-  const ink=mask.getContext('2d');
-  ink.scale(2,2);
+  // Rasterize the actual font once. Each pixel is deposited at most once.
+  const sheet=document.createElement('canvas');
+  sheet.width=640;sheet.height=180;
+  sheet.style.cssText='position:absolute;inset:0;width:100%;height:auto';
+  sheet.setAttribute('aria-hidden','true');
+  const out=sheet.getContext('2d');
+  out.font='300px "Great Vibes"';out.fillStyle='#f4a8c5';
+  out.fillText('soon...',36,164);
+  const glyph=out.getImageData(0,0,640,180);
+  const written=out.createImageData(640,180);
+  out.clearRect(0,0,640,180);
+  svg.parentNode.append(sheet);
+  function deposit(x,y,r){
+   const left=Math.max(0,Math.floor(x-r)),right=Math.min(640,Math.ceil(x+r));
+   const top=Math.max(0,Math.floor(y-r)),bottom=Math.min(180,Math.ceil(y+r));
+   for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
+    if((i+.5-x)**2+(j+.5-y)**2>r*r)continue;
+    const k=4*(j*640+i);
+    if(!glyph.data[k+3])continue;
+    written.data.set(glyph.data.subarray(k,k+4),k);
+    glyph.data[k+3]=0;
+   }
+   out.putImageData(written,0,0,left,top,right-left,bottom-top);
+  }
   const oval=x=>`M${x+35} 32 C${x+21} 19 ${x-4} 77 ${x+10} 81 C${x+26} 87 ${x+50} 28 ${x+33} 31 M${x+31} 51 Q${x+35} 83 ${x+54} 58`;
   const strokes=[
    [144,780,'M45 26 Q50 23 54 25 C44 19 39 34 46 49 C58 75 29 92 20 76 Q22 55 27 72 Q41 96 66 57'],
@@ -57,12 +76,12 @@ function showSoon(){
    const elapsed=ms-start;
    while(index<marks.length&&marks[index][0]<=elapsed){
     const [,x,y,r]=marks[index++];
-    ink.beginPath();ink.arc(x,y,r,0,Math.PI*2);ink.fill();
+    deposit(2*x,2*y,2*r);
    }
-   svg.style.maskImage=elapsed>=3830||reduced.matches?'none':'url('+mask.toDataURL()+')';
-   svg.style.maskSize='100% 100%';
-   svg.style.visibility='';
-   if(elapsed<3830&&!reduced.matches)penFrame=requestAnimationFrame(write);
+   if(elapsed>=3830||reduced.matches){
+    sheet.remove();svg.style.visibility='';return;
+   }
+   penFrame=requestAnimationFrame(write);
   }
   write(start);
  }).catch(()=>{svg.style.visibility=''});
