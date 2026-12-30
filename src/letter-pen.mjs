@@ -11,6 +11,7 @@ async function prepare(n){
  probe.remove()
  const w=n.offsetWidth+2*size,h=n.offsetHeight+2*size
  c.width=Math.ceil(w*2);c.height=Math.ceil(h*2)
+ ctx.save()
  ctx.scale(2,2);ctx.translate(size,size+baseline)
  ctx.font=size+'px "Great Vibes"'
 
@@ -25,6 +26,8 @@ async function prepare(n){
   paths.push(...trace(glyphs[ch]??[],2*(size+x),2*(size+baseline),scale*2,i,i+.96))
   i++
  }
+ // penFrames clears and deposits ink in device pixels, not baseline coordinates.
+ ctx.restore()
  const paint=await penFrames(ctx,paths)
  c.style.cssText='position:absolute;visibility:visible;pointer-events:none;left:-'+size+'px;top:-'+size+'px;width:'+w+'px;height:'+h+'px'
 
