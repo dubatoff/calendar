@@ -16,8 +16,56 @@ export function mountNewYear({now=()=>new Date(),onDateChange=()=>{}}={}) {
  document.body.classList.add('mode-envelope');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const janRecord={text:"Любимая, поздравляю тебя с наступившим\n\nНовым Годом!\n2026 год был безумно тяжелым, местами острым,\nсложным, а порой и вовсе похожим на игру на выживание.\nНо в мой день рождения он подарил мне встречу,\n\nза которую я никогда не перестану благодарить судьбу.\n\nЯ готова прожить этот год со всеми его испытаниями еще раз,\nесли буду знать, что в конечном счете каждая из дорог\nприведет меня к тебе…\nВ 2026-м мне так и не удалось сказать тебе этого лично.\nИ, пожалуй, одно из моих самых заветных желаний\n\nна 2027 год это оказаться рядом с тобой,\n\nпосмотреть в твои прелестные голубые глаза\n\nи произнести вслух то, что сегодня я доверяю этому письму...\n\nя тебя люблю.",sources:[]};const inkText=janRecord.text;
+let penFrame=0;
 function showSoon(){
  $('soon').innerHTML='<div class="soon-ink"><svg viewBox="0 0 320 90" aria-label="soon..."><text x="18" y="82">soon...</text></svg></div>';
+ const svg=$('soon').querySelector('svg');
+ if(reduced.matches)return;
+ svg.style.visibility='hidden';
+ document.fonts.load('150px "Great Vibes"','soon...').then(()=>{
+  if(!svg.isConnected)return;
+  // Accumulate ink in viewBox coordinates. The original glyphs supply all edges.
+  const mask=document.createElement('canvas');
+  mask.width=640;mask.height=180;
+  const ink=mask.getContext('2d');
+  ink.scale(2,2);
+  const oval=x=>`M${x+35} 32 C${x+21} 19 ${x-4} 77 ${x+10} 81 C${x+26} 87 ${x+50} 28 ${x+33} 31 M${x+31} 51 Q${x+35} 83 ${x+54} 58`;
+  const strokes=[
+   [144,780,'M45 26 Q50 23 54 25 C44 19 39 34 46 49 C58 75 29 92 20 76 Q22 55 27 72 Q41 96 66 57'],
+   [780,1550,oval(65)],
+   [1550,2260,oval(116)],
+   [2260,3000,'M187 32 Q177 46 159 82 Q185 42 207 36 C198 54 177 89 202 80 Q211 76 219 54']
+  ];
+  const marks=[];
+  for(const [start,end,curve] of strokes){
+   const path=document.createElementNS(svg.namespaceURI,'path');
+   path.setAttribute('d',curve);
+   const len=path.getTotalLength();
+   for(let i=0;i<=Math.ceil(len*2);i++){
+    const u=i/Math.ceil(len*2),{x,y}=path.getPointAtLength(u*len);
+    marks.push([start+(end-start)*u,x,y,10]);
+   }
+  }
+  for(let i=0;i<3;i++)for(let j=1;j<=24;j++)
+   marks.push([3000+i*220+j*10,227+i*30.7,77,8*j/24]);
+  // Cover the fine entry stroke of the s as the pen climbs to its loop.
+  for(let i=0;i<=90;i++)marks.push([i*1.6,22+i*.25,66-i*.44,3]);
+  marks.sort((a,b)=>a[0]-b[0]);
+  const start=performance.now();
+  let index=0;
+  function write(ms){
+   const elapsed=ms-start;
+   while(index<marks.length&&marks[index][0]<=elapsed){
+    const [,x,y,r]=marks[index++];
+    ink.beginPath();ink.arc(x,y,r,0,Math.PI*2);ink.fill();
+   }
+   svg.style.maskImage=elapsed>=3830||reduced.matches?'none':'url('+mask.toDataURL()+')';
+   svg.style.maskSize='100% 100%';
+   svg.style.visibility='';
+   if(elapsed<3830&&!reduced.matches)penFrame=requestAnimationFrame(write);
+  }
+  write(start);
+ }).catch(()=>{svg.style.visibility=''});
 }
 let frame=0,particles=[],rockets=[],last=0,next=1.2,clock=0,W=0,H=0,dpr=1;
 const canvas=$('fireworks'),ctx=canvas.getContext('2d');
@@ -67,6 +115,7 @@ function refresh() {
  document.body.classList.toggle('jan-combined',jan);
  holiday.hidden=!active;$('newyear').hidden=!jan;$('soon').hidden=current!=='soon';canvas.hidden=!active;
  cancelAnimationFrame(frame);frame=0;particles=[];rockets=[];clock=0;next=.9;last=0;
+ cancelAnimationFrame(penFrame);
  if(current==='soon')showSoon();else $('soon').replaceChildren();
  if(active){resize();frame=requestAnimationFrame(loop)}
 }
@@ -80,5 +129,5 @@ window.addEventListener('focus',refresh,{signal});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=0;refresh()}},{signal});
 const timer=setInterval(refresh,1000);
 refresh();
-return {refresh,destroy(){destroyed=true;clearInterval(timer);cancelAnimationFrame(frame);clearInk();abort.abort();holiday.remove();document.body.classList.remove('jan-combined','mode-envelope')}};
+return {refresh,destroy(){destroyed=true;clearInterval(timer);cancelAnimationFrame(frame);cancelAnimationFrame(penFrame);clearInk();abort.abort();holiday.remove();document.body.classList.remove('jan-combined','mode-envelope')}};
 }
