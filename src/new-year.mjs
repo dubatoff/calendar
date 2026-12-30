@@ -1,3 +1,5 @@
+import {penFrames, trace} from './soon-pen.mjs';
+import strokes from './soon-strokes.json';
 import {winterVillageLayout} from './winter-village.mjs';
 import {localDateKey} from './daily-message.mjs';
 import './new-year.css';
@@ -32,52 +34,22 @@ function showSoon(){
   const out=sheet.getContext('2d');
   out.font='300px "Great Vibes"';out.fillStyle='#f4a8c5';
   out.fillText('soon...',36,164);
-  const glyph=out.getImageData(0,0,640,180);
-  const written=out.createImageData(640,180);
-  out.clearRect(0,0,640,180);
+
+  // Great Vibes trajectories extracted with Tegaki, in 1000-unit em space.
+  const paths=[];
+  const word='soon...';
+  const times=[0,780,1550,2260,3000,3220,3440,3680];
+  for(let i=0;i<word.length;i++){
+   const ch=word[i];
+   const x=36+out.measureText(word.slice(0,i+1)).width-out.measureText(ch).width;
+   paths.push(...trace(strokes[ch],x,164,.3,times[i],times[i+1]));
+  }
+  const paint=penFrames(out,paths);
   svg.parentNode.append(sheet);
-  function deposit(x,y,r){
-   const left=Math.max(0,Math.floor(x-r)),right=Math.min(640,Math.ceil(x+r));
-   const top=Math.max(0,Math.floor(y-r)),bottom=Math.min(180,Math.ceil(y+r));
-   for(let j=top;j<bottom;j++)for(let i=left;i<right;i++){
-    if((i+.5-x)**2+(j+.5-y)**2>r*r)continue;
-    const k=4*(j*640+i);
-    if(!glyph.data[k+3])continue;
-    written.data.set(glyph.data.subarray(k,k+4),k);
-    glyph.data[k+3]=0;
-   }
-   out.putImageData(written,0,0,left,top,right-left,bottom-top);
-  }
-  const oval=x=>`M${x+35} 32 C${x+21} 19 ${x-4} 77 ${x+10} 81 C${x+26} 87 ${x+50} 28 ${x+33} 31 M${x+31} 51 Q${x+35} 83 ${x+54} 58`;
-  const strokes=[
-   [144,780,'M45 26 Q50 23 54 25 C44 19 39 34 46 49 C58 75 29 92 20 76 Q22 55 27 72 Q41 96 66 57'],
-   [780,1550,oval(65)],
-   [1550,2260,oval(116)],
-   [2260,3000,'M187 32 Q177 46 159 82 Q185 42 207 36 C198 54 177 89 202 80 Q211 76 219 54']
-  ];
-  const marks=[];
-  for(const [start,end,curve] of strokes){
-   const path=document.createElementNS(svg.namespaceURI,'path');
-   path.setAttribute('d',curve);
-   const len=path.getTotalLength();
-   for(let i=0;i<=Math.ceil(len*2);i++){
-    const u=i/Math.ceil(len*2),{x,y}=path.getPointAtLength(u*len);
-    marks.push([start+(end-start)*u,x,y,10]);
-   }
-  }
-  for(let i=0;i<3;i++)for(let j=1;j<=24;j++)
-   marks.push([3000+i*220+j*10,227+i*30.7,77,8*j/24]);
-  // Cover the fine entry stroke of the s as the pen climbs to its loop.
-  for(let i=0;i<=90;i++)marks.push([i*1.6,22+i*.25,66-i*.44,3]);
-  marks.sort((a,b)=>a[0]-b[0]);
   const start=performance.now();
-  let index=0;
   function write(ms){
    const elapsed=ms-start;
-   while(index<marks.length&&marks[index][0]<=elapsed){
-    const [,x,y,r]=marks[index++];
-    deposit(2*x,2*y,2*r);
-   }
+   paint(elapsed);
    if(elapsed>=3830||reduced.matches){
     sheet.remove();svg.style.visibility='';return;
    }
